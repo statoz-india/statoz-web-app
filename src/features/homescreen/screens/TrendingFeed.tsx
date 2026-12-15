@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import type {
   Future,
@@ -40,139 +34,111 @@ import type { SportHubSelection } from "../types";
 import { RevealResults } from "../widgets/revealResults.widget";
 import { TrendingSportsQuizWidget } from "../widgets/trendingSportsQuiz.widget";
 
-/** How long scrolling must pause before the loop jumps back, where `scrollend` is missing. */
-const SETTLE_MS = 150;
-
 /** A trending future card shows at most this many choices. */
 const FUTURE_CHOICES = 5;
 
-type LoopCarouselProps<T> = {
+/** The narrower column most of the trending sections read in. */
+const COLUMN = "mx-auto flex w-full max-w-210 min-w-0 flex-col gap-6";
+
+/** Two cards a row from `sm`; a lone card spans the row. */
+const PAIR_GRID = "grid grid-cols-1 gap-4 sm:grid-cols-2 [&>:only-child]:col-span-full";
+
+/** Picks and predictions: phones peek at the next card; wider screens fit whole cards, two then three across. */
+const PICK_SLIDE =
+  "w-[min(88%,340px)] @2xl:w-[calc((100%-var(--spacing)*4)/2)] @5xl:w-[calc((100%-var(--spacing)*8)/3)]";
+
+/** Phones peek at the next future; wider screens fit two whole cards. */
+const FUTURE_SLIDE = "w-[min(88%,340px)] @2xl:w-[calc((100%-var(--spacing)*4)/2)]";
+
+type CarouselProps<T> = {
   items: T[];
   keyOf: (item: T) => string;
   /** Names one item in the dots' labels, as in "Show pick 2 of 7". */
   noun: string;
   /** A Tailwind width class for each slide. */
-  slideWidth?: string;
+  slideWidth: string;
   children: (item: T) => ReactNode;
 };
 
-/**
- * One card per slide, swiped or scrolled sideways and looping at both ends.
- *
- * The list is drawn three times and the view rests on the middle copy. When a
- * scroll settles in an outer copy, it jumps to the same card in the middle
- * one, so there is always another card either side.
- */
-function LoopCarousel<T>({
-  items,
-  keyOf,
-  noun,
-  slideWidth = "w-[min(88%,340px)]",
-  children,
-}: LoopCarouselProps<T>) {
+/** One card per slide, swiped or scrolled sideways; it stops at both ends. */
+function Carousel<T>({ items, keyOf, noun, slideWidth, children }: CarouselProps<T>) {
   const track = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
+  const [visible, setVisible] = useState(1);
   const count = items.length;
-  const loops = count > 1;
-  const copies = loops ? [0, 1, 2] : [1];
+  // One dot per resting position, so a track showing three cards has fewer dots.
+  const stops = Math.max(1, count - visible + 1);
 
   /** The distance from one slide to the next. */
   const step = () => {
-    const slides = track.current?.children;
-    return slides && slides.length > 1
-      ? (slides[1] as HTMLElement).offsetLeft -
-          (slides[0] as HTMLElement).offsetLeft
-      : 0;
-  };
-
-  // Start on the middle copy's first card, before the first paint.
-  useLayoutEffect(() => {
     const element = track.current;
-    if (element && loops) element.scrollLeft = count * step();
-  }, [count, loops]);
+    const first = element?.children[0] as HTMLElement | undefined;
+    if (!element || !first) return 0;
+    return first.offsetWidth + (parseFloat(getComputedStyle(element).columnGap) || 0);
+  };
 
   useEffect(() => {
     const element = track.current;
-    if (!element || !loops) return;
-
-    const indexAt = () => Math.round(element.scrollLeft / (step() || 1));
-    const settle = () => {
-      const index = indexAt();
-      if (index < count || index >= 2 * count) {
-        element.scrollTo({ left: ((index % count) + count) * step() });
-      }
+    if (!element || count < 2) return;
+    const measure = () => {
+      const style = getComputedStyle(element);
+      const inner =
+        element.clientWidth -
+        parseFloat(style.paddingLeft) -
+        parseFloat(style.paddingRight);
+      const gap = parseFloat(style.columnGap) || 0;
+      setVisible(Math.max(1, Math.floor((inner + gap + 1) / (step() || 1))));
     };
-
-    let timer = 0;
-    const hasScrollEnd = "onscrollend" in window;
-    const onScroll = () => {
-      setActive(indexAt() % count);
-      if (!hasScrollEnd) {
-        window.clearTimeout(timer);
-        timer = window.setTimeout(settle, SETTLE_MS);
-      }
-    };
-    // A resize changes the slide width, so the view is put back on its card.
-    const resize = new ResizeObserver(() => {
-      element.scrollLeft = ((indexAt() % count) + count) * step();
-    });
-
-    element.addEventListener("scroll", onScroll, { passive: true });
-    if (hasScrollEnd) element.addEventListener("scrollend", settle);
+    const onScroll = () =>
+      setActive(Math.round(element.scrollLeft / (step() || 1)));
+    measure();
+    const resize = new ResizeObserver(measure);
     resize.observe(element);
+    element.addEventListener("scroll", onScroll, { passive: true });
     return () => {
-      window.clearTimeout(timer);
-      element.removeEventListener("scroll", onScroll);
-      element.removeEventListener("scrollend", settle);
       resize.disconnect();
+      element.removeEventListener("scroll", onScroll);
     };
-  }, [count, loops]);
+  }, [count]);
 
   function goTo(index: number) {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     track.current?.scrollTo({
-      left: (index + (loops ? count : 0)) * step(),
+      left: index * step(),
       behavior: reduced.matches ? "auto" : "smooth",
     });
   }
 
   if (count === 0) return null;
+  const current = Math.min(active, stops - 1);
   return (
-    <div className="flex flex-col gap-3">
+    <div className="@container flex flex-col gap-3">
+      {/* Phones run the track to the screen edge; wider screens keep it in the column. */}
       <div
         ref={track}
-        className="relative -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="relative -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 [scrollbar-width:none] @2xl:mx-0 @2xl:scroll-px-0 @2xl:px-0 [&::-webkit-scrollbar]:hidden"
       >
-        {copies.flatMap((copy) =>
-          items.map((item) => (
-            // The card has no width of its own; the next slide peeks in at the edge.
-            <div
-              key={`${copy}-${keyOf(item)}`}
-              className={`${slideWidth} shrink-0 snap-start`}
-              // The outer copies only fill the loop; readers and Tab skip them.
-              inert={copy !== 1}
-              aria-hidden={copy !== 1 || undefined}
-            >
-              {children(item)}
-            </div>
-          )),
-        )}
+        {items.map((item) => (
+          <div key={keyOf(item)} className={`${slideWidth} shrink-0 snap-start`}>
+            {children(item)}
+          </div>
+        ))}
       </div>
 
-      {loops && (
+      {stops > 1 && (
         <div className="flex justify-center">
-          {items.map((item, index) => (
+          {items.slice(0, stops).map((item, index) => (
             <button
               key={keyOf(item)}
               type="button"
               aria-label={`Show ${noun} ${index + 1} of ${count}`}
-              aria-current={index === active || undefined}
+              aria-current={index === current || undefined}
               onClick={() => goTo(index)}
               className="group grid h-6 place-items-center px-1"
             >
               <span
                 className={`block h-1.5 transition-all motion-reduce:transition-none ${
-                  index === active
+                  index === current
                     ? "w-5 bg-cyan"
                     : "w-1.5 bg-line group-hover:bg-line-strong"
                 }`}
@@ -252,8 +218,19 @@ function TrendingPicks({ picks }: { picks: Prediction[] }) {
   const quick = useQuickPick();
   if (picks.length === 0) return null;
   return (
-    <section aria-label="Trending picks">
-      <LoopCarousel items={picks} keyOf={(pick) => pick._id} noun="pick">
+    <section aria-labelledby="trending-picks" className="flex flex-col gap-3">
+      <h2
+        id="trending-picks"
+        className="font-display text-sm font-black uppercase tracking-display text-cyan"
+      >
+        Trending picks
+      </h2>
+      <Carousel
+        items={picks}
+        keyOf={(pick) => pick._id}
+        noun="pick"
+        slideWidth={PICK_SLIDE}
+      >
         {(pick) => (
           <TrendingPredictionsWidget
             prediction={pick}
@@ -263,7 +240,7 @@ function TrendingPicks({ picks }: { picks: Prediction[] }) {
             guard={() => requireAuth({ intent: "lock a pick" })}
           />
         )}
-      </LoopCarousel>
+      </Carousel>
       {quick.sheet}
     </section>
   );
@@ -288,7 +265,7 @@ function MatchesSection({
       >
         {title}
       </h2>
-      <div className="grid grid-cols-1 gap-4">
+      <div className={PAIR_GRID}>
         {matches.map((match) => (
           <TrendingMatchWidget key={match._id} match={match} />
         ))}
@@ -309,7 +286,7 @@ function TrendingRaces({ races }: { races: TrendingRace[] }) {
       >
         Trending Races
       </h2>
-      <div className="grid grid-cols-1 gap-4">
+      <div className={PAIR_GRID}>
         {visible.map((race) => (
           <TrendingRaceWidget key={race._id} race={race} />
         ))}
@@ -386,10 +363,11 @@ function TrendingPredictions({
       >
         Trending Predictions
       </h2>
-      <LoopCarousel
+      <Carousel
         items={predictions}
         keyOf={(prediction) => prediction._id}
         noun="prediction"
+        slideWidth={PICK_SLIDE}
       >
         {(prediction) => (
           <TrendingPredictionsWidget
@@ -400,7 +378,7 @@ function TrendingPredictions({
             guard={() => requireAuth({ intent: "lock a pick" })}
           />
         )}
-      </LoopCarousel>
+      </Carousel>
       {quick.sheet}
     </section>
   );
@@ -419,12 +397,11 @@ function TrendingFutures({ futures }: { futures: Future[] }) {
       >
         Trending Futures
       </h2>
-      <LoopCarousel
+      <Carousel
         items={futures}
         keyOf={(future) => future._id}
         noun="future"
-        // Two cards and the two gaps after them, with a fifth of a card left to peek.
-        slideWidth="w-[calc((100%-2rem)/2.2)]"
+        slideWidth={FUTURE_SLIDE}
       >
         {(future) => (
           <TrendingFutureWidget
@@ -436,7 +413,7 @@ function TrendingFutures({ futures }: { futures: Future[] }) {
             guard={() => requireAuth({ intent: "lock a pick" })}
           />
         )}
-      </LoopCarousel>
+      </Carousel>
       {quick.sheet}
     </section>
   );
@@ -458,7 +435,7 @@ function SportsQuizzes({ onSport }: { onSport: (sport: SportHubSelection) => voi
       >
         Sports Quiz
       </h2>
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4">
         {sports.data.map((sport) => {
           const tab = sport.sportsType.toLowerCase();
           return (
@@ -500,39 +477,46 @@ export function TrendingFeed({ onSport }: { onSport: (sport: SportHubSelection) 
       <Opens type="prediction" guarded>
         <TrendingPicks picks={trending.data.trendingPicks} />
       </Opens>
-      <Opens type="reveal_result" guarded>
-        <RevealResults results={trending.data.results} />
-      </Opens>
-      <Opens type="match">
-        <MatchesSection
-          id="trending-matches"
-          title="Trending Matches"
-          matches={trending.data.clubsAndTeamMatches}
-        />
-      </Opens>
-      <Opens type="future" guarded>
-        <TrendingFutures futures={trending.data.trendingFutures} />
-      </Opens>
-      <SportsQuizzes onSport={onSport} />
-      <Opens type="match">
-        <MatchesSection
-          id="more-matches"
-          title="More Matches"
-          matches={trending.data.trendingMatches}
-        />
-      </Opens>
-      <Opens type="race">
-        <TrendingRaces races={trending.data.trendingRaces} />
-      </Opens>
-      <Opens type="quiz" guarded>
-        <TrendingQuizzes quizzes={trending.data.trendingQuizzes} />
-      </Opens>
-      <Opens type="event" guarded>
-        <TrendingEvents events={trending.data.trendingEvents} />
-      </Opens>
-      <Opens type="prediction" guarded>
-        <TrendingPredictions predictions={trending.data.trendingPredictions} />
-      </Opens>
+      {/* The carousels span the hub; the rest reads in a narrower column. */}
+      <div className="flex min-w-0 flex-col gap-6 pb-8">
+        <div className={COLUMN}>
+          <Opens type="reveal_result" guarded>
+            <RevealResults results={trending.data.results} />
+          </Opens>
+          <Opens type="match">
+            <MatchesSection
+              id="trending-matches"
+              title="Trending Matches"
+              matches={trending.data.clubsAndTeamMatches}
+            />
+          </Opens>
+        </div>
+        <Opens type="future" guarded>
+          <TrendingFutures futures={trending.data.trendingFutures} />
+        </Opens>
+        <div className={COLUMN}>
+          <SportsQuizzes onSport={onSport} />
+          <Opens type="match">
+            <MatchesSection
+              id="more-matches"
+              title="More Matches"
+              matches={trending.data.trendingMatches}
+            />
+          </Opens>
+          <Opens type="race">
+            <TrendingRaces races={trending.data.trendingRaces} />
+          </Opens>
+          <Opens type="quiz" guarded>
+            <TrendingQuizzes quizzes={trending.data.trendingQuizzes} />
+          </Opens>
+          <Opens type="event" guarded>
+            <TrendingEvents events={trending.data.trendingEvents} />
+          </Opens>
+        </div>
+        <Opens type="prediction" guarded>
+          <TrendingPredictions predictions={trending.data.trendingPredictions} />
+        </Opens>
+      </div>
     </>
   );
 }

@@ -85,9 +85,9 @@ export function AuthGateDialog({
     <div
       ref={panelRef}
       // Opaque, so the gate looks the same over every page. It leaves the nav
-      // uncovered: the bottom bar (5.25rem, `--platform-nav-height` in the app
-      // layout) on phones, and the side rail of the centred shell from `lg`.
-      className="fixed inset-x-0 top-0 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-100 bg-background lg:bottom-0 lg:left-[calc(max(0px,(100vw-80rem)/2)+14rem)]"
+      // uncovered: the bottom bar (4.5rem, `--platform-nav-height` in the app
+      // layout) on phones, and the top bar (h-16) from `md`.
+      className="fixed inset-x-0 top-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-100 bg-background md:top-16 md:bottom-0"
       role="presentation"
     >
       <HoloCard
