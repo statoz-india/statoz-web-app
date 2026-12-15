@@ -59,6 +59,8 @@ export type Outcome = {
   /** Rounded share of the pool, 0–100. */
   percent: number;
   color: string;
+  /** The team's crest, when the outcome is a team that has one. */
+  logo?: string;
 };
 
 export type Market = {
@@ -100,6 +102,7 @@ const outcome = (
   odds: number,
   color: string | null,
   betValue = key,
+  logo?: string,
 ): Outcome => ({
   key,
   betValue,
@@ -109,6 +112,7 @@ const outcome = (
     against: colors.background.primary,
     ratio: 2.2,
   }),
+  ...(logo ? { logo } : {}),
 });
 
 /** `04:00` when it's today in India time, else `5 NOV 04:00`. */
@@ -124,8 +128,8 @@ export function marketOf(pick: Pick): Market | null {
     const tag = PREDICTION_TAG[p.predictionStatus];
     if (tag === null) return null;
     const outcomes = [
-      outcome("A", teamName(p.teamA), p.oddsTeamA, p.teamA.primaryColor),
-      outcome("B", teamName(p.teamB), p.oddsTeamB, p.teamB.primaryColor),
+      outcome("A", teamName(p.teamA), p.oddsTeamA, p.teamA.primaryColor, "A", p.teamA.logo),
+      outcome("B", teamName(p.teamB), p.oddsTeamB, p.teamB.primaryColor, "B", p.teamB.logo),
     ];
     // The draw sits between the teams, in neutral slate.
     if (p.oddsDraw !== null) {
@@ -199,6 +203,7 @@ export function marketOf(pick: Pick): Market | null {
           choice.odds,
           choice.teamDetails?.primaryColor ?? choice.placeholderColor,
           choice._id,
+          choice.teamDetails?.logo,
         ),
       ),
     matchId: null,

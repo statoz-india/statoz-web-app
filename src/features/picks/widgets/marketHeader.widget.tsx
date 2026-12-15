@@ -1,14 +1,11 @@
-import type { CSSProperties, ReactNode } from "react";
-
 import { accentVar, feedbackVar } from "@/styles";
 
-import type { Market, Outcome, Tag } from "../adapters";
-import styles from "../css/pickDetail.module.css";
+import { marketTimestamp, type Market, type Tag } from "../adapters";
 
-const KIND: Record<Market["kind"], { label: string; tone: string }> = {
-  match: { label: "MATCH", tone: accentVar("cyan") },
-  future: { label: "FUTURE", tone: accentVar("violet") },
-  event: { label: "EVENT", tone: accentVar("gold") },
+const KIND: Record<Market["kind"], string> = {
+  match: "MATCH",
+  future: "FUTURE",
+  event: "EVENT",
 };
 
 const STATUS: Record<Tag, { label: string; tone: string }> = {
@@ -19,81 +16,42 @@ const STATUS: Record<Tag, { label: string; tone: string }> = {
   void: { label: "VOID", tone: "var(--ds-color-text-muted)" },
 };
 
-/** Type and status pills, the question, the leading price, and volume and close time. */
-export function MarketHeader({ market, leader }: { market: Market; leader: Outcome }) {
+/** League, type and status over the question, then volume and close time. */
+export function MarketHeader({ market, trading }: { market: Market; trading: boolean }) {
+  const status = STATUS[market.tag];
+  // A match's question already names both sides.
+  const context = market.kind === "match" ? "" : market.context;
   return (
-    <header className="flex flex-col gap-3 py-3.5">
-      <div className="flex items-center gap-2">
-        <Pill {...KIND[market.kind]} />
-        <Pill {...STATUS[market.tag]} />
-        <span className="ml-auto truncate font-display text-2xs font-black tracking-loose text-muted">
-          {market.league}
-        </span>
-      </div>
-      <h1 className="font-display text-badge font-black tracking-firm">{market.question}</h1>
-      <div className="flex items-center gap-3">
-        <span
-          className="ds-tabular font-display text-price font-black leading-compact"
-          style={{ color: leader.color }}
-        >
-          {leader.percent}%
-        </span>
-        <span className="min-w-0">
-          <span className="block truncate font-display text-2xs font-black tracking-broad uppercase">
-            {leader.label}
+    <header className="mb-7 grid gap-5">
+      <div className="min-w-0">
+        <p className="flex flex-wrap items-center gap-1.5 text-compact font-semibold tracking-label text-muted min-[30rem]:gap-2.5">
+          <span>{market.league}</span>
+          <span className="text-line-strong">/</span>
+          <span>{KIND[market.kind]}</span>
+          <span className="inline-flex items-center gap-1.5" style={{ color: status.tone }}>
+            <i aria-hidden className="size-1.5 rounded-pill bg-current" />
+            {status.label}
           </span>
-          <span className="mt-1 block font-display text-nano font-black tracking-spread text-muted/80">
-            CHANCE
-          </span>
-        </span>
+        </p>
+        <h1 className="my-2 text-title leading-tight font-bold text-balance wrap-anywhere min-[30rem]:font-display min-[30rem]:text-[clamp(var(--ds-text-xl),2.2vw,var(--ds-text-headline))]">
+          {market.question}
+        </h1>
+        {context ? <p className="text-md leading-body text-muted">{context}</p> : null}
       </div>
-      {/* Empty for a future, but it keeps its gap, as designed. */}
-      <p className="font-grotesk text-compact font-bold text-muted">{market.context}</p>
-      <div className="grid grid-cols-2 gap-2.5">
-        <Metric label="VOLUME" value={market.volume} />
-        <Metric label="CLOSES" value={market.closes} />
+      <div className="flex flex-wrap gap-x-6 gap-y-3 text-sm text-muted">
+        <span className="inline-flex items-center gap-1.5">
+          <i aria-hidden className="text-question text-cyan not-italic">
+            ↗
+          </i>
+          <b className="font-medium text-subtle">{market.volume}</b> volume
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          {trading ? "Closes" : "Closed"}
+          <time dateTime={market.closeTime} className="font-medium text-subtle">
+            {marketTimestamp(market.closeTime)}
+          </time>
+        </span>
       </div>
     </header>
-  );
-}
-
-function Pill({ label, tone }: { label: string; tone: string }) {
-  return (
-    <span
-      className={`${styles.pill} px-2 py-1.25 font-display text-micro font-black tracking-loose`}
-      style={{ "--tone": tone } as CSSProperties}
-    >
-      {label}
-    </span>
-  );
-}
-
-export function Metric({ label, value }: { label: string; value: string }) {
-  return (
-    <div className={`${styles.box} flex h-11.25 flex-col justify-center gap-1.25 px-2.25`}>
-      <span className="font-display text-micro font-black tracking-loose text-muted">{label}</span>
-      <span className="ds-tabular font-grotesk text-xs font-bold">{value}</span>
-    </div>
-  );
-}
-
-/** `MARKET ODDS` or `OUTCOMES`, a rule filling the row, then `aside`. */
-export function SectionHeading({
-  id,
-  aside,
-  children,
-}: {
-  id?: string;
-  aside?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex items-center gap-2.5">
-      <h2 id={id} className="font-display text-2xs font-bold tracking-mega text-cyan/70">
-        {children}
-      </h2>
-      <span aria-hidden className={`${styles.rule} flex-1`} />
-      {aside}
-    </div>
   );
 }

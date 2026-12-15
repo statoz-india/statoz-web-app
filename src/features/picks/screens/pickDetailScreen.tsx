@@ -71,9 +71,15 @@ export function PickDetailScreen() {
       initialOutcome={searchParams.get("outcome")}
       // Without its bets the market still works; it just shows no tickets.
       tickets={ticketsOf(market.outcomes, bets.data ?? [])}
-      chart={
+      chart={(selected, onSelect) =>
         odds.data ? (
-          <MarketOdds market={market} opening={openingOdds(current)} history={odds.data} />
+          <MarketOdds
+            market={market}
+            selected={selected}
+            opening={openingOdds(current)}
+            history={odds.data}
+            onSelect={onSelect}
+          />
         ) : odds.status === "error" ? (
           <div className="flex items-center justify-between gap-3 py-2">
             <p className="font-sans text-sm text-muted">Couldn&apos;t load the odds.</p>
@@ -82,7 +88,7 @@ export function PickDetailScreen() {
             </Button>
           </div>
         ) : (
-          <div role="status" aria-label="Loading odds" className="h-52 animate-pulse bg-surface-elevated/50" />
+          <div role="status" aria-label="Loading odds" className="h-110 animate-pulse bg-surface-elevated/50" />
         )
       }
       onOpen={(outcome) => trackBuySheet(current, outcome, "pick_page")}

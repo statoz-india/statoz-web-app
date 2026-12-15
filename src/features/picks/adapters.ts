@@ -1,5 +1,6 @@
 import type { Pick } from "@/core";
-import { multiplier, type Outcome } from "@/lib/components/pick-sheet";
+import type { Market, Outcome } from "@/lib/components/pick-sheet";
+import { accentVar, type AccentName } from "@/styles";
 
 // The market's view and pricing are shared with the cards' quick pick.
 export {
@@ -12,12 +13,6 @@ export {
   type Outcome,
   type Tag,
 } from "@/lib/components/pick-sheet";
-
-/** "At 41%, every share costs 41 Oz and pays 100 Oz (2.44×) if correct." */
-export function priceRule(percent: number): string {
-  const payout = percent > 0 ? ` (${multiplier(percent)})` : "";
-  return `At ${percent}%, every share costs ${percent} Oz and pays 100 Oz${payout} if correct.`;
-}
 
 /** One of the player's bets, as the tickets read it. */
 export type Bet = {
@@ -118,4 +113,72 @@ export function rangeSeries(
   }
   const before = [opening, ...history].filter((p) => p.at < start).at(-1);
   return { points: [before ?? opening, ...inRange], bets: inRange.length };
+}
+
+/** Chart and row colours go by the outcome's place, so they never swap when prices move. */
+const CHART_TONES: AccentName[] = ["cyan", "violet", "gold", "lime", "pink", "orange", "blue"];
+
+export function chartColor(market: Market, key: string): string {
+  const index = Math.max(0, market.outcomes.findIndex((o) => o.key === key));
+  return accentVar(CHART_TONES[index % CHART_TONES.length]);
+}
+
+/** The selected outcome first, then the two highest-priced others. */
+export function chartOutcomes(market: Market, selected: Outcome): Outcome[] {
+  const others = market.outcomes
+    .filter((o) => o.key !== selected.key)
+    .sort((a, b) => b.percent - a.percent)
+    .slice(0, 2);
+  return [selected, ...others];
+}
+
+/** `26 Aug 2026, 09:30 IST`, or `26 Aug, 09:30` when compact. Takes an ISO string or ms. */
+export function marketTimestamp(when: string | number, compact = false): string {
+  const at = typeof when === "number" ? when : Date.parse(when);
+  if (!Number.isFinite(at)) return "Not available";
+  return new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "numeric",
+    month: "short",
+    ...(compact ? {} : { year: "numeric" as const, timeZoneName: "short" as const }),
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date(at));
+}
+
+/** The short mark an outcome without a crest carries: initials, or its first three letters. */
+export function outcomeCode(label: string): string {
+  const words = label.trim().split(/\s+/).filter(Boolean);
+  if (words.length >= 2) return words.slice(0, 3).map((w) => w[0]).join("").toUpperCase();
+  return (words[0] ?? label).slice(0, 3).toUpperCase();
+}
+
+/** How far the last bet moved this outcome, in whole points; `null` before the first bet. */
+export function latestDelta(opening: OddsPoint, history: OddsPoint[], key: string): number | null {
+  const [before, last] = [opening, ...history].slice(-2);
+  if (!last || !before || before === last) return null;
+  return Math.round((last.odds[key] ?? 0) - (before.odds[key] ?? 0));
+}
+
+/** What a stake buys at an outcome's price, and why it can't be placed, if it can't. */
+export function quoteOrder(price: number, stake: number, balance: number, trading: boolean) {
+  const shares = Math.floor(stake / price);
+  const payout = shares * 100;
+  const error = !trading
+    ? "This market is closed for new picks."
+    : balance < price
+      ? "Not enough Oz for one share."
+      : stake > balance
+        ? "Your stake exceeds your available balance."
+        : stake <= 0 || stake % price !== 0
+          ? `Enter a positive multiple of ${price} Oz (one share).`
+          : null;
+  return {
+    shares,
+    payout,
+    profit: shares > 0 ? payout - stake : 0,
+    maxStake: Math.floor(balance / price) * price,
+    error,
+  };
 }

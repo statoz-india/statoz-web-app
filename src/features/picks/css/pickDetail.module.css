@@ -1,123 +1,66 @@
-/* A pick market's detail screen. `--tone` is set per element: a pill's or an outcome's colour. */
+/* A pick market's detail screen. */
 
-.pill {
-  border: 1px solid color-mix(in srgb, var(--tone) 70%, transparent);
-  background: color-mix(in srgb, var(--tone) 12%, transparent);
-  color: var(--tone);
+/*
+ * A chamfered outline button (Buy, the stake presets): an edge layer with the
+ * fill a pixel inside it, because a clip path crops a border away.
+ */
+.cut {
+  position: relative;
+  isolation: isolate;
 }
-
-/* A metric or rule box: the page colour, see-through over the backdrop. */
-.box {
-  border: 1px solid var(--ds-color-border-default);
-  background: color-mix(in srgb, var(--ds-color-background-primary) 42%, transparent);
-}
-
-.note {
-  border: 1px solid var(--ds-color-border-default);
-  background: color-mix(in srgb, var(--ds-color-background-primary) 45%, transparent);
-}
-
-.rule {
-  height: 1px;
-  background: color-mix(in srgb, var(--ds-color-border-strong) 30%, transparent);
-}
-
-.row {
-  border: 1px solid var(--ds-color-border-default);
-  background: var(--ds-color-background-data);
-  transition:
-    border-color 150ms,
-    background-color 150ms;
-}
-.row[data-selected] {
-  border-color: var(--tone);
-  background: color-mix(in srgb, var(--tone) 12%, var(--ds-color-background-data));
-}
-
-.meter {
-  background: color-mix(in srgb, var(--ds-color-background-primary) 60%, transparent);
-}
-
-.buy {
+.cut::before,
+.cut::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
   clip-path: var(--ds-clip-chip);
-  background: var(--tone);
-  transition: filter 150ms;
 }
-.buy:hover:not(:disabled) {
-  filter: brightness(1.1);
+.cut::before {
+  inset: 0;
+  background: var(--cut-edge, var(--ds-color-border-default));
 }
-.buy:disabled {
-  background: var(--ds-color-background-elevated);
-  color: var(--ds-color-text-muted);
-  cursor: not-allowed;
-}
-
-/* The clip leaves the border on the straight edges only, as designed. */
-.quizLink {
-  clip-path: var(--ds-clip-field);
-  border: 1px solid var(--ds-color-accent-cyan);
-  background: color-mix(in srgb, var(--ds-color-accent-cyan) 14%, transparent);
+.cut::after {
+  inset: 1px;
+  background: var(--cut-fill, var(--ds-color-background-secondary));
   transition: background-color 150ms;
 }
-.quizLink:hover {
-  background: color-mix(in srgb, var(--ds-color-accent-cyan) 22%, transparent);
+
+/* Buy: always cyan-edged. */
+.buy {
+  --cut-edge: color-mix(in srgb, var(--ds-color-accent-cyan) 50%, var(--ds-color-border-default));
+  --cut-fill: color-mix(in srgb, var(--ds-color-accent-cyan) 8%, var(--ds-color-background-secondary));
+}
+.buy:hover {
+  --cut-fill: color-mix(in srgb, var(--ds-color-accent-cyan) 18%, var(--ds-color-background-secondary));
 }
 
-/* MARKET ODDS range chips: the edge shows on the straight sides only. */
-.chip {
-  clip-path: var(--ds-clip-chip);
-  border: 1px solid var(--ds-color-border-default);
-  background: var(--ds-color-background-primary);
-  color: var(--ds-color-text-muted);
-  transition:
-    border-color 150ms,
-    background-color 150ms,
-    color 150ms;
-}
-.chip[aria-pressed="true"] {
-  border-color: color-mix(in srgb, var(--ds-color-accent-cyan) 72%, transparent);
-  background: color-mix(
-    in srgb,
-    var(--ds-color-accent-cyan) 14%,
-    var(--ds-color-background-primary)
-  );
-  color: var(--ds-color-accent-cyan);
+/* A stake preset: cyan once it matches the stake. */
+.preset[aria-pressed="true"] {
+  --cut-edge: var(--ds-color-accent-cyan);
+  --cut-fill: color-mix(in srgb, var(--ds-color-accent-cyan) 10%, var(--ds-color-background-secondary));
 }
 
-.plot {
-  border: 1px solid var(--ds-color-border-default);
-  background: color-mix(
-    in srgb,
-    var(--ds-color-background-secondary) 85%,
-    var(--ds-color-background-elevated)
-  );
-  cursor: crosshair;
-  /* Sideways drags scrub; the page still scrolls up and down. */
-  touch-action: pan-y;
+/* The chart sits on the page, not on a plate. */
+.chart .plot {
+  border-color: transparent;
+  background: transparent;
 }
-.grid {
-  stroke: color-mix(in srgb, var(--ds-color-border-default) 35%, transparent);
-  stroke-width: 1px;
-}
-/* 6px dashes, 5px gaps. */
-.guide {
-  width: 2px;
-  background: repeating-linear-gradient(
-    to bottom,
-    color-mix(in srgb, var(--ds-color-text-default) 75%, transparent) 0 6px,
-    transparent 6px 11px
-  );
-  pointer-events: none;
-}
-.ring {
-  border: 3px solid var(--ds-color-text-default);
+
+/* The phone's order drawer. */
+.drawer {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: 90dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--ds-color-border-default);
   background: var(--ds-color-background-secondary);
-  box-shadow: 0 0 9px color-mix(in srgb, var(--tone) 35%, transparent);
-  pointer-events: none;
+  color: var(--ds-color-text-default);
 }
-
-/* YOUR TICKET: `--tone` is its status colour. */
-.ticket {
-  border: 1px solid color-mix(in srgb, var(--tone) 65%, transparent);
-  background: var(--ds-color-background-data);
+.drawer::backdrop {
+  background: color-mix(in srgb, var(--ds-color-background-primary) 80%, transparent);
+  backdrop-filter: blur(4px);
 }
