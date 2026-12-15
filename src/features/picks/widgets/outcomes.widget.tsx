@@ -2,15 +2,12 @@ import Image from "next/image";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 
-import { IMAGES } from "@/config/images";
-import { useNow } from "@/hooks/useNow";
 import { ArrowRightIcon, QuizIcon } from "@/lib/icons";
-import { accentVar, feedbackVar, readableInk } from "@/styles";
+import { accentVar, feedbackVar } from "@/styles";
 import { formatInt, matchHref } from "@/utils";
 
-import { isTrading, priceRule, type Market, type Outcome, type Ticket } from "../adapters";
+import { chartColor, outcomeCode, type Market, type Outcome, type Ticket } from "../adapters";
 import styles from "../css/pickDetail.module.css";
-import { Metric, SectionHeading } from "./marketHeader.widget";
 
 const TICKET_TONE: Record<Ticket["status"], string> = {
   PENDING: accentVar("cyan"),
@@ -18,151 +15,188 @@ const TICKET_TONE: Record<Ticket["status"], string> = {
   LOST: feedbackVar("danger"),
 };
 
-/** The outcome rows, the price rule and the quiz link. */
+/** Outcome, chance and, while trading, Buy. */
+const COLUMNS = {
+  trading:
+    "grid-cols-[minmax(0,1fr)_--spacing(14.5)_--spacing(17)] min-[30rem]:grid-cols-[minmax(0,1fr)_--spacing(22)_--spacing(22)]",
+  closed: "grid-cols-[minmax(0,1fr)_--spacing(14.5)] min-[30rem]:grid-cols-[minmax(0,1fr)_--spacing(22)]",
+};
+const ROW = "grid items-center gap-2 px-4 min-[30rem]:gap-4 min-[30rem]:px-6";
+
+/** The outcomes table: each with its chance, and Buy while the market trades. */
 export function Outcomes({
   market,
   selected,
-  tickets,
+  held,
+  trading,
   onSelect,
   onBuy,
 }: {
   market: Market;
   selected: Outcome;
-  /** One per bet, newest first; marks the outcomes backed. */
-  tickets: Ticket[];
+  /** Keys of the outcomes the player has backed. */
+  held: Set<string>;
+  trading: boolean;
   onSelect: (key: string) => void;
   onBuy: (outcome: Outcome) => void;
 }) {
-  const now = useNow();
-  const trading = isTrading(market, now);
+  const columns = trading ? COLUMNS.trading : COLUMNS.closed;
   return (
-    <>
-      <section aria-labelledby="pick-outcomes" className="flex flex-col gap-2">
-        <SectionHeading id="pick-outcomes">OUTCOMES</SectionHeading>
-        {market.outcomes.map((outcome) => {
-          const on = outcome.key === selected.key;
-          return (
-            <div
-              key={outcome.key}
-              data-selected={on || undefined}
-              className={`${styles.row} flex items-center gap-2.5 p-2.5`}
-              style={{ "--tone": outcome.color } as CSSProperties}
+    <section aria-labelledby="market-outcomes-title" className="min-w-0 border border-line bg-surface">
+      <div className="px-4 py-5 min-[30rem]:p-6">
+        <h2 id="market-outcomes-title" className="text-question leading-tight font-semibold">
+          Outcomes
+        </h2>
+      </div>
+      <div aria-hidden className={`${ROW} ${columns} pb-3 text-compact text-muted`}>
+        <span>Outcome</span>
+        <span>Chance</span>
+      </div>
+      {market.outcomes.map((outcome) => {
+        const on = outcome.key === selected.key;
+        return (
+          <div
+            key={outcome.key}
+            data-selected={on || undefined}
+            className={`${ROW} ${columns} border-t border-line-subtle py-4 data-selected:bg-[color-mix(in_srgb,var(--tone)_5%,transparent)] data-selected:shadow-[inset_2px_0_var(--tone)]`}
+            style={{ "--tone": chartColor(market, outcome.key) } as CSSProperties}
+          >
+            <button
+              type="button"
+              aria-pressed={on}
+              onClick={() => onSelect(outcome.key)}
+              className="flex min-h-11 min-w-0 items-center gap-2 text-left min-[30rem]:gap-3"
             >
-              <button
-                type="button"
-                aria-pressed={on}
-                onClick={() => onSelect(outcome.key)}
-                className="min-w-0 flex-1 text-left"
-              >
-                <span className="flex items-baseline">
-                  <span className="truncate font-grotesk text-sm font-bold">
-                    {outcome.label}
-                  </span>
-                  {tickets.some((t) => t.key === outcome.key) ? (
-                    <span className="ml-1.75 shrink-0 font-display text-nano font-black tracking-airy text-cyan">
-                      BACKED
-                    </span>
-                  ) : null}
-                </span>
-                <span aria-hidden className={`${styles.meter} mt-1.25 block h-1.5`}>
-                  <span
-                    className="block h-full"
-                    style={{ width: `${outcome.percent}%`, background: outcome.color }}
-                  />
-                </span>
-              </button>
-              <span
-                className="ds-tabular font-display text-badge font-black"
-                style={{ color: outcome.color }}
-              >
-                {outcome.percent}%
+              <OutcomeMark outcome={outcome} />
+              <strong className="flex min-w-0 flex-wrap items-center gap-1.5 text-md font-medium wrap-anywhere min-[30rem]:text-question">
+                {outcome.label}
+                {held.has(outcome.key) ? (
+                  <small className="text-compact font-normal text-cyan">Held</small>
+                ) : null}
+              </strong>
+            </button>
+            <div className="ds-tabular grid gap-1.5">
+              <b className="text-xl leading-none font-medium text-(--tone) min-[30rem]:text-title">
+                {outcome.percent}
+                <small className="text-question">%</small>
+              </b>
+              <span aria-hidden className="h-0.75 bg-surface-elevated">
+                <i className="block h-full bg-(--tone)" style={{ width: `${outcome.percent}%` }} />
               </span>
+            </div>
+            {trading ? (
               <button
                 type="button"
-                disabled={!trading}
-                aria-label={trading ? `Buy ${outcome.label}` : undefined}
+                aria-label={`Buy ${outcome.label} at ${outcome.percent} Oz per share`}
                 onClick={() => onBuy(outcome)}
-                className={`${styles.buy} grid h-9.5 w-19.5 shrink-0 place-items-center font-display font-black tracking-broad ${trading ? "text-2xs" : "text-nano"}`}
-                style={trading ? { color: readableInk(outcome.color) } : undefined}
+                className={`${styles.cut} ${styles.buy} inline-flex min-h-11 items-center justify-center gap-2 px-2 py-2 text-md font-semibold text-cyan min-[30rem]:px-3`}
               >
-                {trading ? "BUY" : "LOCKED"}
+                Buy
+                <ArrowRightIcon size={14} aria-hidden />
               </button>
-            </div>
-          );
-        })}
-      </section>
-
-      <p className={`${styles.note} p-3.5 font-grotesk text-compact font-bold text-muted`}>
-        {priceRule(selected.percent)}
-      </p>
-
-      {market.matchId ? (
-        <Link
-          href={matchHref(market.matchId, market.gameType)}
-          className={`${styles.quizLink} flex min-h-12.5 items-center justify-center gap-2.25 font-display text-compact font-black tracking-spread text-cyan`}
-        >
-          <QuizIcon size={16} />
-          PREDICTION QUIZ
-          <ArrowRightIcon size={16} />
-        </Link>
-      ) : null}
-    </>
+            ) : null}
+          </div>
+        );
+      })}
+    </section>
   );
 }
 
-/** One YOUR TICKET per bet, or the line that says why there's none. */
-export function Tickets({
-  market,
-  tickets,
-  placed,
-}: {
-  market: Market;
-  /** One per bet, newest first. */
-  tickets: Ticket[];
-  /** The last pick placed here, e.g. "Pick placed: 54 Oz on Draw." */
-  placed: string | null;
-}) {
-  const now = useNow();
-  if (tickets.length) {
-    return tickets.map((ticket) => <TicketPanel key={ticket.id} ticket={ticket} />);
+/** The team's crest, or a code plate edged in the team's colour. */
+function OutcomeMark({ outcome }: { outcome: Outcome }) {
+  if (outcome.logo) {
+    return (
+      <Image
+        src={outcome.logo}
+        alt=""
+        width={36}
+        height={36}
+        unoptimized
+        className="size-9 shrink-0 object-contain"
+      />
+    );
   }
   return (
-    <div className={`${styles.row} flex items-center gap-2.5 p-3.5`}>
-      <Image src={IMAGES.icons.ozCoins} alt="" width={18} height={18} className="shrink-0" />
-      <p className="font-grotesk text-compact text-muted">
-        {placed ??
-          (isTrading(market, now)
-            ? "Pick an outcome to create your ticket."
-            : "Market is closed with no ticket held.")}
-      </p>
+    <span
+      aria-hidden
+      className="grid h-9 w-8 shrink-0 place-items-center border border-l-3 border-line bg-background text-2xs font-bold text-subtle min-[30rem]:size-10 min-[30rem]:text-compact"
+      style={{ borderLeftColor: outcome.color }}
+    >
+      {outcomeCode(outcome.label)}
+    </span>
+  );
+}
+
+/** Your positions: one per bet, newest first. */
+export function Positions({ tickets }: { tickets: Ticket[] }) {
+  return (
+    <section
+      aria-labelledby="market-positions-title"
+      className="grid min-w-0 border border-line bg-surface"
+    >
+      <h2
+        id="market-positions-title"
+        className="px-6 py-5 text-question leading-tight font-semibold"
+      >
+        Your positions
+      </h2>
+      {tickets.length ? (
+        tickets.map((ticket) => <TicketRow key={ticket.id} ticket={ticket} />)
+      ) : (
+        <p className="px-6 pb-5 text-md text-muted">You have no picks in this market.</p>
+      )}
+    </section>
+  );
+}
+
+function TicketRow({ ticket }: { ticket: Ticket }) {
+  const tone = TICKET_TONE[ticket.status];
+  const final = ticket.status !== "PENDING";
+  const payout = ticket.status === "LOST" ? 0 : ticket.shares * 100;
+  return (
+    <article className="border-t border-line-subtle px-6 py-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <strong className="text-question font-medium wrap-anywhere">{ticket.label}</strong>
+        <span className="text-compact" style={{ color: tone }}>
+          {ticket.status}
+        </span>
+      </div>
+      <dl className="mt-4 grid grid-cols-3 gap-2">
+        <Metric label="Stake" value={`${formatInt(ticket.stake)} Oz`} />
+        <Metric label="Shares" value={formatInt(ticket.shares)} />
+        <Metric label={final ? "Payout" : "Max payout"} value={`${formatInt(payout)} Oz`} />
+      </dl>
+      {final ? (
+        <p className="mt-3 text-sm" style={{ color: tone }}>
+          {ticket.status === "WON"
+            ? `+${formatInt(payout - ticket.stake)} Oz profit`
+            : `${formatInt(ticket.stake)} Oz spent`}
+        </p>
+      ) : null}
+    </article>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-compact text-muted">{label}</dt>
+      <dd className="ds-tabular mt-1 text-md wrap-anywhere">{value}</dd>
     </div>
   );
 }
 
-/** YOUR TICKET: one bet. A share pays 100 Oz if right. */
-function TicketPanel({ ticket }: { ticket: Ticket }) {
-  const tone = TICKET_TONE[ticket.status];
+/** To the fixture's prediction quiz, when the market has one. */
+export function QuizLink({ market }: { market: Market }) {
+  if (!market.matchId) return null;
   return (
-    <section
-      aria-label={`Your ticket on ${ticket.label}`}
-      className={`${styles.ticket} flex flex-col gap-3 p-3.5`}
-      style={{ "--tone": tone } as CSSProperties}
+    <Link
+      href={matchHref(market.matchId, market.gameType)}
+      className="group flex min-h-13 items-center gap-3 p-1 text-muted"
     >
-      <div
-        className="flex items-center justify-between gap-3 font-display font-black tracking-airy"
-        style={{ color: tone }}
-      >
-        <h3 className="text-xs">YOUR TICKET</h3>
-        <span className="text-micro">{ticket.status}</span>
-      </div>
-      <p className="truncate font-display text-question font-black tracking-firm">
-        {ticket.label}
-      </p>
-      <div className="grid grid-cols-3 gap-2">
-        <Metric label="STAKE" value={`${formatInt(ticket.stake)} Oz`} />
-        <Metric label="SHARES" value={formatInt(ticket.shares)} />
-        <Metric label="MAX PAYOUT" value={`${formatInt(ticket.shares * 100)} Oz`} />
-      </div>
-    </section>
+      <QuizIcon size={18} aria-hidden />
+      <span className="flex-1 text-md text-subtle group-hover:text-cyan">Prediction Quiz</span>
+      <ArrowRightIcon size={18} aria-hidden />
+    </Link>
   );
 }
