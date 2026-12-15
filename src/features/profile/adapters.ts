@@ -24,6 +24,7 @@ import {
   type IconProps,
 } from "@/lib/icons";
 import { accentVar } from "@/styles";
+import { isGooglePhoto } from "@/utils";
 
 import { COIN_RANGES, COIN_SOURCES, LEVEL_XP } from "./constants";
 import type { CoinRange, LookChoice, Profile, StatBand, Team } from "./types";
@@ -38,15 +39,6 @@ function levelOn(table: number[], xp: number) {
   const next = table[level] ?? null;
   const progress = next === null ? 1 : (xp - start) / (next - start);
   return { level, xp, start, next, progress };
-}
-
-/** A Google account photo, which the profile never shows. */
-function isGooglePhoto(url: string): boolean {
-  try {
-    return /(^|\.)googleusercontent\.com$/.test(new URL(url).hostname);
-  } catch {
-    return false;
-  }
 }
 
 export function toProfile(user: AuthUser): Profile {

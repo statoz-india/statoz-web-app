@@ -18,8 +18,6 @@ const TALK: Crumb = { label: "TALK TO STATOZ", href: "/profile/talk-to-statoz" }
 
 /** The last crumb is the current page. */
 const TRAILS: Record<string, Crumb[]> = {
-  "/": [{ label: "HOME" }],
-  "/homescreen": [{ label: "HOME" }],
   "/shop": [HOME, { label: "SHOP" }],
   "/leaderboard": [HOME, { label: "LEADERBOARD" }],
   "/profile": [HOME, { label: "PROFILE" }],
@@ -99,7 +97,7 @@ function Strip({ children }: { children?: ReactNode }) {
   return (
     <nav
       aria-label="Breadcrumb"
-      className="hidden h-11 shrink-0 items-center overflow-x-auto border-b border-line-subtle bg-surface/80 px-6 font-display text-2xs font-black tracking-ultra uppercase scrollbar-none lg:flex [&::-webkit-scrollbar]:hidden"
+      className="hidden h-11 shrink-0 items-center overflow-x-auto px-6 font-display text-2xs font-black tracking-ultra uppercase scrollbar-none lg:flex [&::-webkit-scrollbar]:hidden"
     >
       {children}
     </nav>

@@ -4,8 +4,9 @@ import {
   getSportsLeaderboard,
   getSportsTypes,
   getTournamentLeaderboard,
+  type LeaderboardTournamentsResponse,
 } from "@/core";
-import { useResource } from "@/hooks/useResource";
+import { useResource, useResources } from "@/hooks/useResource";
 
 /**
  * The sports a leaderboard can be opened for. The key is the trending feed's,
@@ -18,35 +19,51 @@ export function useLeaderboardSports() {
   });
 }
 
-/** One sport's leaderboard. `null` when the API has none for it. */
-export function useSportLeaderboard(gameType: string) {
-  return useResource({
-    key: `leaderboard/sport/${gameType}`,
-    load: async () =>
-      getSportsLeaderboard(gameType).then((result) =>
-        dataOrThrow(result, null),
-      ),
-  });
-}
-
-/** A sport's tournaments, most players first; nothing for a guest. */
-export function useLeaderboardTournaments(gameType: string, signedIn: boolean) {
+/**
+ * One sport's leaderboard; nothing while `gameType` is `null`. The data is
+ * `null` when the API has none for the sport.
+ */
+export function useSportLeaderboard(gameType: string | null) {
   return useResource(
-    signedIn
-      ? {
-          key: `leaderboard/tournaments/${gameType}`,
-          load: () =>
-            getLeaderboardTournaments(gameType).then((result) => dataOrThrow(result)),
-        }
-      : null,
+    gameType === null
+      ? null
+      : {
+          key: `leaderboard/sport/${gameType}`,
+          load: async () =>
+            getSportsLeaderboard(gameType).then((result) =>
+              dataOrThrow(result, null),
+            ),
+        },
   );
 }
 
-/** One tournament's top 100, by its code. */
-export function useTournamentLeaderboard(tournament: string) {
-  return useResource({
-    key: `leaderboard/tournament/${tournament}`,
-    load: () =>
-      getTournamentLeaderboard(tournament).then((result) => dataOrThrow(result)),
-  });
+/**
+ * Every listed sport's tournaments, most players first, one resource per sport
+ * in the same order. Nothing for a guest: tournament boards need an account.
+ */
+export function useLeaderboardTournaments(gameTypes: string[], signedIn: boolean) {
+  return useResources<LeaderboardTournamentsResponse["data"]>(
+    signedIn
+      ? gameTypes.map((gameType) => ({
+          key: `leaderboard/tournaments/${gameType}`,
+          load: () =>
+            getLeaderboardTournaments(gameType).then((result) => dataOrThrow(result)),
+        }))
+      : [],
+  );
+}
+
+/** One tournament's top 100, by its code; nothing while `tournament` is `null`. */
+export function useTournamentLeaderboard(tournament: string | null) {
+  return useResource(
+    tournament === null
+      ? null
+      : {
+          key: `leaderboard/tournament/${tournament}`,
+          load: () =>
+            getTournamentLeaderboard(tournament).then((result) =>
+              dataOrThrow(result),
+            ),
+        },
+  );
 }

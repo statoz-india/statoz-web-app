@@ -23,6 +23,9 @@
   align-items: stretch;
   min-width: 0;
   overflow-x: auto;
+  /* Scrolling sideways would otherwise let the row scroll up and down too,
+     as the cards' entrance starts them 12px low. */
+  overflow-y: hidden;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
 }

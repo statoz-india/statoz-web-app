@@ -1,5 +1,5 @@
 /** Ids of the primary destinations. */
-export type NavDestinationId = "sports" | "shop" | "leaderboard" | "profile";
+export type NavDestinationId = "matches" | "shop" | "leaderboard";
 
 export type NavDestination = {
   id: NavDestinationId;
@@ -7,12 +7,11 @@ export type NavDestination = {
   href: string;
 };
 
-/** The primary destinations, in bar and rail order. */
+/** The primary destinations, in nav order. Profile lives in the top bar. */
 export const navDestinations: NavDestination[] = [
-  { id: "sports", label: "SPORTS", href: "/" },
-  { id: "shop", label: "SHOP", href: "/shop" },
-  { id: "leaderboard", label: "TOP", href: "/leaderboard" },
-  { id: "profile", label: "PROFILE", href: "/profile" },
+  { id: "matches", label: "Matches", href: "/" },
+  { id: "shop", label: "Shop", href: "/shop" },
+  { id: "leaderboard", label: "Leaderboard", href: "/leaderboard" },
 ];
 
 /** Pages on the StatOz website, opened from Settings. */
