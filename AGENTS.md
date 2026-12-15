@@ -61,7 +61,7 @@ Use the `@/` alias for imports across folders, and relative imports inside a fea
 - When removing a wrapper element, check every style that relied on it.
 - Check layout changes at both phone and desktop width before calling them done.
 - Write minimal, clean, and efficient code without unnecessary complexity.
-- If by any chance, the user misses selecting the options of the wuestions you asked, ask them again, never take any decisions on your own in any condition.
+- If by any chance, the user misses selecting the options of the questions you asked, ask them again, never take any decisions on your own in any condition.
 - Whenever creating a sample data always create a sampleData.ts file and add in those.
 - Never use any mongo id in navigation or url
 
