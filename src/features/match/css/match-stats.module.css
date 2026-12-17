@@ -932,3 +932,13 @@ button.timelineMain:focus-visible {
     overflow: visible;
   }
 }
+
+/* ---- Football report: commentary at a readable size ------------------------- */
+
+:global([data-report="football"]) .logHeader h3,
+:global([data-report="football"]) .logHeader span,
+:global([data-report="football"]) .commentaryStamp small,
+:global([data-report="football"]) .commentaryCopy strong,
+:global([data-report="football"]) .commentaryCopy small {
+  font-size: var(--ds-text-xs);
+}

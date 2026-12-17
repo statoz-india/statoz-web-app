@@ -89,6 +89,127 @@
   letter-spacing: 0.1em;
 }
 
+.summaryTeams {
+  display: flex;
+  min-height: 65px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+/* Basketball: crests in the outer corners, names under them, the score clear
+   in the middle. */
+.summaryTeamsStacked {
+  display: grid;
+  min-height: 0;
+  margin-top: var(--ds-space-12);
+  grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr);
+  grid-template-rows: 44px auto;
+  align-items: start;
+  column-gap: var(--ds-space-10);
+  row-gap: var(--ds-space-8);
+}
+.summaryIdentity {
+  display: flex;
+  min-width: 0;
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ds-space-8);
+}
+.summaryIdentityEnd {
+  grid-column: 3;
+  align-items: flex-end;
+}
+.summaryIdentity .summaryTeam {
+  width: 100%;
+  flex: none;
+}
+.summaryTeamsStacked > .summaryScore {
+  width: 96px;
+  grid-row: 1;
+  grid-column: 2;
+  align-self: center;
+  font-size: var(--ds-text-badge);
+  white-space: nowrap;
+}
+.summaryTeamsStacked .teamName {
+  font-size: var(--ds-text-sm);
+}
+.summaryBasketball .summarySplit {
+  margin-top: var(--ds-space-12);
+}
+
+/* Both sides share what the badges and score leave, so a long club name
+   ellipsises instead of crushing the side opposite it. */
+.summaryTeam {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  justify-items: start;
+  gap: 2px;
+}
+.summaryTeamEnd {
+  justify-items: end;
+  text-align: right;
+}
+.teamName,
+.teamInnings,
+.teamQualifier {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.teamName {
+  color: var(--ds-color-text-default);
+  font-family: var(--ds-font-body);
+  font-size: var(--ds-text-md);
+  font-weight: 700;
+  line-height: 1.1;
+}
+/* Cricket's innings ride under the name: 161/5 (18.2) never fits a slot. */
+.teamInnings {
+  color: var(--ds-color-text-default);
+  font-family: var(--ds-font-display);
+  font-size: var(--ds-text-compact);
+  font-weight: 900;
+}
+.teamQualifier {
+  color: var(--ds-color-text-muted);
+  font-family: var(--ds-font-display);
+  font-size: var(--ds-text-2xs);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.summaryScore {
+  width: 72px;
+  flex: none;
+  color: var(--ds-color-text-default);
+  text-align: center;
+  font-family: var(--ds-font-display);
+  font-size: var(--ds-text-xl);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+/* Nothing to show yet: a lone dash, in the width one takes. */
+.summaryScoreEmpty {
+  width: 22px;
+  color: var(--ds-color-text-muted);
+  font-size: var(--ds-text-lg);
+}
+.summaryVs {
+  flex: none;
+  padding: 0 8px;
+  color: var(--ds-color-text-muted);
+  font-family: var(--ds-font-display);
+  font-size: var(--ds-text-compact);
+  font-weight: 900;
+}
+
 .summarySplit {
   display: flex;
   height: 3px;
@@ -96,6 +217,11 @@
 }
 .summarySplit span {
   flex: 1;
+}
+
+/* The side panel only shows beside the tabs on a wide screen. */
+.contextRail {
+  display: none;
 }
 
 .tabsBody {
@@ -254,13 +380,14 @@
   }
   .frame {
     display: grid;
-    /* One column, the full width of the content area. */
+    /* The header and tabs, with the side panel beside them. */
     width: 100%;
     height: auto;
     min-height: 700px;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "summary" "tabs";
+    grid-template-columns: minmax(0, 1fr) clamp(320px, 25vw, 352px);
+    grid-template-areas: "summary rail" "tabs rail";
     align-items: start;
+    column-gap: var(--ds-space-24);
     overflow: visible;
     background: transparent;
     box-shadow: none;
@@ -275,6 +402,77 @@
   }
   .tabPanel {
     min-height: 590px;
+  }
+  /* Kept in view under the sticky top bar. */
+  .contextRail {
+    position: sticky;
+    top: calc(4rem + var(--ds-space-24));
+    display: grid;
+    grid-area: rail;
+    align-self: start;
+    gap: 14px;
+  }
+  .contextPanel {
+    padding: 18px;
+    clip-path: var(--ds-clip-signal);
+    background: var(--ds-color-background-secondary);
+    box-shadow:
+      inset 0 0 0 1px var(--ds-color-border-default),
+      var(--ds-shadow-panel);
+  }
+  .contextEyebrow {
+    display: block;
+    color: var(--ds-color-accent-cyan);
+    font-family: var(--ds-font-display);
+    font-size: var(--ds-text-2xs);
+    font-weight: 900;
+    letter-spacing: 0.08em;
+  }
+  .contextPanel h2 {
+    margin: 6px 0 0;
+    color: var(--ds-color-text-default);
+    font-family: var(--ds-font-display);
+    font-size: var(--ds-text-badge);
+    font-weight: 900;
+    line-height: 1.08;
+  }
+  .contextFacts {
+    display: grid;
+    gap: 1px;
+    margin: 18px 0 0;
+  }
+  .contextFacts div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    border-top: 1px solid var(--ds-color-border-subtle);
+  }
+  .contextFacts dt {
+    color: var(--ds-color-text-muted);
+    font-family: var(--ds-font-display);
+    font-size: var(--ds-text-2xs);
+    font-weight: 900;
+    letter-spacing: 0.07em;
+  }
+  .contextFacts dd {
+    margin: 0;
+    color: var(--ds-color-text-subtle);
+    text-align: right;
+    font-size: var(--ds-text-2xs);
+    font-weight: 700;
+  }
+  .contextPromo {
+    margin: 12px 0 0;
+    padding: 10px 12px;
+    border: 1px solid color-mix(in srgb, var(--ds-color-accent-gold) 35%, transparent);
+    background: color-mix(in srgb, var(--ds-color-accent-gold) 8%, transparent);
+    color: var(--ds-color-accent-gold);
+    font-family: var(--ds-font-display);
+    font-size: var(--ds-text-2xs);
+    font-weight: 900;
+    letter-spacing: var(--ds-tracking-wide);
+    text-align: center;
   }
   .scrollPanel {
     height: auto;

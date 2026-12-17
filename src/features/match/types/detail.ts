@@ -5,6 +5,7 @@ import type {
   FeedEvent,
   InningsLine,
   MatchIntel,
+  MatchMomentum,
   MatchPlayerDossier,
   MatchShot,
   MatchTrace,
@@ -19,6 +20,9 @@ export type MatchDetailStat = {
   homeValue: number;
   awayValue: number;
 };
+
+/** A titled set of figures for the team stats section. */
+export type MatchStatGroup = { title: string; stats: MatchDetailStat[] };
 
 export type MatchDetailTimelineEvent = {
   minute: string;
@@ -70,8 +74,12 @@ export type MatchDetailScoreboard = {
   /** Quarters in basketball, innings in cricket. Empty elsewhere. */
   scoreRows: Array<{ label: string; home: string; away: string }>;
   intel: MatchIntel;
-  /** Football momentum, a basketball score race, a cricket run race. */
+  /** A basketball score race, a cricket run race. */
   trace?: MatchTrace;
+  /** Football only: minute-by-minute pressure. */
+  momentum?: MatchMomentum;
+  /** Every figure, grouped, for football's team stats section. */
+  statGroups?: MatchStatGroup[];
   shots?: MatchShot[];
   players?: MatchPlayerDossier[];
   leaders?: StatLeader[];
