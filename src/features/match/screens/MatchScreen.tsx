@@ -12,6 +12,7 @@ import { ArrowLeftIcon, SignalOffIcon } from "@/lib/icons";
 
 import { isRace, toMatch, toRaceMatch, toScoreboard } from "../adapters";
 import styles from "../css/match-detail.module.css";
+import { MatchDetailContext } from "../components/match-detail-context";
 import { MatchSummaryHeader } from "../components/match-stats/match-summary-header";
 import { MatchTabsView } from "../components/match-tabs-view";
 import { useFixture, useMatchStats } from "../data/match.data";
@@ -20,7 +21,8 @@ import { useFixture, useMatchStats } from "../data/match.data";
 const POLL_MS = 30_000;
 
 /**
- * One match: its header and its tabs, across the full width of the page.
+ * One match: its header and its tabs, with a side panel beside them on a wide
+ * screen.
  *
  * Below 1024px the page covers the whole screen, the app's navigation
  * included, so it carries its own way back.
@@ -81,6 +83,7 @@ export default function MatchScreen() {
                 ) : undefined
               }
             />
+            <MatchDetailContext match={match} />
           </>
         ) : (
           <div className="p-4 lg:col-span-full">

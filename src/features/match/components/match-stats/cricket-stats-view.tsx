@@ -1,31 +1,27 @@
 "use client";
 
-import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
-import { accentVar } from "@/styles";
 import { GridOnIcon, InsightsIcon, MicIcon, ShowChartIcon } from "@/lib/icons";
 import type { MatchDetailScoreboard, SportMatch } from "@/features/match/types";
 
-import {
-  EmptyPanel,
-  MatchIntelPanel,
-  SectionHeading,
-  StatComparisonRow,
-  StatsRow,
-  TeamLegendRow,
-} from "./match-stats-shell";
 import { MatchTraceChart } from "../match-trace-chart";
-import styles from "../../css/match-stats.module.css";
+import styles from "../../css/match-report.module.css";
 import { FilterChips } from "@/lib/components/filter-chips";
 import { InteractiveLineChart } from "@/lib/components/interactive-line-chart";
+import { CricketOverview } from "./cricket-overview";
+import { reportColors } from "./football-momentum-chart";
+import { EmptyPanel } from "./match-stats-shell";
+import { OverviewCard, ReportHeading, TeamStatGroups } from "./report-overview";
 
 /**
- * The cricket report: the chase, the two worms side by side, the required rate
- * against the actual one, the card, the ball-by-ball feed, and the squads.
+ * The cricket report: OVERVIEW tells the match the way the football one does
+ * (top stats, then each innings' best), TEAM STATS holds both sides' batting
+ * and bowling with the run race and run rates, then the card and the
+ * ball-by-ball feed.
  */
 
-const tabs = ["OVERVIEW", "RACE", "SCORECARD", "MATCH FEED"];
+const tabs = ["OVERVIEW", "TEAM STATS", "SCORECARD", "MATCH FEED"];
 
 export function CricketStatsView({
   match,
@@ -35,93 +31,81 @@ export function CricketStatsView({
   scoreboard: MatchDetailScoreboard;
 }) {
   const [tab, setTab] = useState(tabs[0]);
+  const scroll = useRef<HTMLDivElement>(null);
+
+  const selectTab = (next: string) => {
+    setTab(next);
+    scroll.current?.scrollTo({ top: 0 });
+  };
 
   return (
-    <div className={styles.statsView}>
+    <div className={styles.statsView} data-report="cricket">
       <FilterChips
         options={tabs}
         selected={tab}
-        onSelect={setTab}
-        label="Match report sections"
+        onSelect={selectTab}
+        label="Cricket report sections"
+        className={styles.reportTabs}
       />
-      <div className={styles.statsScroll}>
+      <div
+        ref={scroll}
+        role="tabpanel"
+        aria-label={tab}
+        tabIndex={0}
+        className={styles.statsScroll}
+      >
         {tab === "OVERVIEW" ? (
-          <Overview match={match} scoreboard={scoreboard} />
+          <CricketOverview
+            match={match}
+            scoreboard={scoreboard}
+            onAllStats={() => selectTab("TEAM STATS")}
+          />
         ) : null}
-        {tab === "RACE" ? (
-          // The two charts are fed separately: the race needs both innings
-          // from their first over, the run rate only the balls there are.
-          scoreboard.trace || scoreboard.runRate?.length ? (
-            <div className={styles.stack}>
-              {scoreboard.trace ? (
-                <div className="spanFull">
-                  <MatchTraceChart
-                    match={match}
-                    trace={scoreboard.trace}
-                    showInningsModes
-                  />
-                </div>
-              ) : null}
-              {scoreboard.runRate?.length ? (
-                <CricketRunRateChart match={match} scoreboard={scoreboard} />
-              ) : (
-                <EmptyPanel
-                  icon={ShowChartIcon}
-                  title="Run-rate data unavailable"
-                  message="Legal-delivery progression was not published for this innings."
-                />
-              )}
-            </div>
-          ) : (
-            <EmptyPanel
-              icon={ShowChartIcon}
-              title="Race data unavailable"
-              message="Both innings need published scoring samples for this race."
-            />
-          )
-        ) : null}
-        {tab === "SCORECARD" ? (
-          <Scorecard match={match} scoreboard={scoreboard} />
-        ) : null}
-        {tab === "MATCH FEED" ? (
-          <Feed match={match} scoreboard={scoreboard} />
-        ) : null}
+        {tab === "TEAM STATS" ? <TeamStats match={match} scoreboard={scoreboard} /> : null}
+        {tab === "SCORECARD" ? <Scorecard match={match} scoreboard={scoreboard} /> : null}
+        {tab === "MATCH FEED" ? <Feed match={match} scoreboard={scoreboard} /> : null}
       </div>
     </div>
   );
 }
 
-function Overview({
+/**
+ * The figures stay even when the charts can't be drawn: the race needs both
+ * innings from their first over, the run rate only the balls there are.
+ */
+function TeamStats({
   match,
   scoreboard,
 }: {
   match: SportMatch;
   scoreboard: MatchDetailScoreboard;
 }) {
-  const [held, setHeld] = useState<string | null>(null);
   return (
     <div className={styles.stack}>
-      <section className={styles.tight}>
-        <SectionHeading label="MATCH INTEL" />
-        <MatchIntelPanel match={match} intel={scoreboard.intel} />
-      </section>
-
-      <section className={styles.tight}>
-        <SectionHeading label="TEAM COMPARISON" />
-        <TeamLegendRow match={match} />
-        {scoreboard.stats.map((stat) => (
-          <StatComparisonRow
-            key={stat.label}
-            stat={stat}
-            homeColor={match.home.color}
-            awayColor={match.away.color}
-            selected={held === stat.label}
-            onSelect={() =>
-              setHeld((current) => (current === stat.label ? null : stat.label))
-            }
+      {scoreboard.stats.length ? (
+        <OverviewCard full>
+          <ReportHeading label="TEAM STATS" />
+          <TeamStatGroups match={match} scoreboard={scoreboard} />
+        </OverviewCard>
+      ) : null}
+      {scoreboard.trace ? (
+        <div className={styles.full}>
+          <MatchTraceChart match={match} trace={scoreboard.trace} showInningsModes />
+        </div>
+      ) : null}
+      {scoreboard.runRate?.length ? (
+        <OverviewCard full>
+          <CricketRunRateChart match={match} scoreboard={scoreboard} />
+        </OverviewCard>
+      ) : (
+        <div className={styles.full}>
+          <EmptyPanel
+            icon={ShowChartIcon}
+            title="Run-rate data unavailable"
+            message="Legal-delivery progression was not published for this innings."
           />
-        ))}
-      </section>
+        </div>
+      )}
     </div>
   );
 }
@@ -152,153 +136,125 @@ function Scorecard({
   }
 
   const card = innings[Math.min(selected, innings.length - 1)];
-  const accent = card.side === "home" ? match.home.color : match.away.color;
+  const accent = reportColors(match)[card.side];
+  const chipLabel = (team: string, index: number) => `${team} · Innings ${index + 1}`;
+  const labels = innings.map((entry, index) => chipLabel(entry.team, index));
 
   return (
     <div className={styles.stack}>
       {innings.length > 1 ? (
-        <div className={`${styles.inningsTabs} spanFull`}>
-          {innings.map((entry, index) => (
-            <button
-              key={entry.team}
-              type="button"
-              className={`${styles.inningsTab} ${index === selected ? styles.inningsTabActive : ""}`}
-              aria-pressed={index === selected}
-              onClick={() => setSelected(index)}
-            >
-              {entry.team}
-            </button>
-          ))}
-        </div>
+        <FilterChips
+          options={labels}
+          selected={labels[selected]}
+          onSelect={(label) => setSelected(Math.max(0, labels.indexOf(label)))}
+          label="Scorecard innings"
+          className={styles.full}
+        />
       ) : null}
 
-      <section className={`${styles.tight} spanFull`}>
-        <StatsRow accent={accent}>
-          <span className={styles.inningsHead}>
-            <span>
-              <strong>{card.team} Innings</strong>
-              <small>
-                RR {card.runRate}
-                {card.target == null ? "" : ` // TARGET ${card.target}`}
-              </small>
-            </span>
-            <span className={styles.inningsScore}>
-              <b style={{ color: accent }}>{card.score}</b>
-              <small>{card.overs.toUpperCase()}</small>
-            </span>
+      <OverviewCard full>
+        <div className={styles.inningsHead}>
+          <span>
+            <strong>{card.team} Innings</strong>
+            <small>
+              RR {card.runRate}
+              {card.target == null ? "" : ` // TARGET ${card.target}`}
+            </small>
           </span>
-        </StatsRow>
-      </section>
+          <span className={styles.inningsScore}>
+            <b style={{ color: accent }}>{card.score}</b>
+            <small>{card.overs.toUpperCase()}</small>
+          </span>
+        </div>
+      </OverviewCard>
 
-      <section className={`${styles.tight} spanFull`}>
-        <SectionHeading label="BATTING" />
-        <table className={styles.card}>
-          <thead>
-            <tr>
-              <th>BATTER</th>
-              <th>R</th>
-              <th>B</th>
-              <th>4s</th>
-              <th>6s</th>
-              <th>SR</th>
-            </tr>
-          </thead>
-          <tbody>
-            {card.batting.map((line) => (
-              <tr key={line.name}>
-                <td>
-                  {scoreboard.players?.find(
-                    (player) =>
-                      player.name === line.name ||
-                      player.shortName === line.name,
-                  ) ? (
-                    <Link
-                      href={`/matches/${match.id}/players/${scoreboard.players.find((player) => player.name === line.name || player.shortName === line.name)!.id}`}
-                    >
-                      <strong
-                        style={line.dismissal ? undefined : { color: accent }}
-                      >
-                        {line.name}
-                      </strong>
-                    </Link>
-                  ) : (
-                    <strong
-                      style={line.dismissal ? undefined : { color: accent }}
-                    >
+      <OverviewCard full>
+        <ReportHeading label="BATTING" />
+        <div className={styles.tableScroll} role="region" aria-label="Batting scorecard" tabIndex={0}>
+          <table className={styles.scoreTable}>
+            <caption className="sr-only">{card.team} batting scorecard</caption>
+            <thead>
+              <tr>
+                <th>BATTER</th>
+                <th>R</th>
+                <th>B</th>
+                <th>4s</th>
+                <th>6s</th>
+                <th>SR</th>
+              </tr>
+            </thead>
+            <tbody>
+              {card.batting.map((line) => (
+                <tr key={line.name}>
+                  <td>
+                    <strong style={line.dismissal ? undefined : { color: accent }}>
                       {line.name}
                     </strong>
-                  )}
-                  <small>{line.dismissal ?? "not out"}</small>
-                </td>
-                <td>
-                  <b>{line.runs}</b>
-                </td>
-                <td>{line.balls}</td>
-                <td>{line.fours}</td>
-                <td>{line.sixes}</td>
-                <td>{strikeRate(line.runs, line.balls)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
+                    <small>{line.dismissal ?? "not out"}</small>
+                  </td>
+                  <td>
+                    <b>{line.runs}</b>
+                  </td>
+                  <td>{line.balls}</td>
+                  <td>{line.fours}</td>
+                  <td>{line.sixes}</td>
+                  <td>{strikeRate(line.runs, line.balls)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </OverviewCard>
 
-      <section className={`${styles.tight} spanFull`}>
-        <SectionHeading label="BOWLING" />
-        <table className={styles.card}>
-          <thead>
-            <tr>
-              <th>BOWLER</th>
-              <th>O</th>
-              <th>M</th>
-              <th>R</th>
-              <th>W</th>
-              <th>ECON</th>
-            </tr>
-          </thead>
-          <tbody>
-            {card.bowling.map((line) => (
-              <tr key={line.name}>
-                <td>
-                  {scoreboard.players?.find(
-                    (player) =>
-                      player.name === line.name ||
-                      player.shortName === line.name,
-                  ) ? (
-                    <Link
-                      href={`/matches/${match.id}/players/${scoreboard.players.find((player) => player.name === line.name || player.shortName === line.name)!.id}`}
-                    >
-                      <strong>{line.name}</strong>
-                    </Link>
-                  ) : (
+      <OverviewCard full>
+        <ReportHeading label="BOWLING" />
+        <div className={styles.tableScroll} role="region" aria-label="Bowling scorecard" tabIndex={0}>
+          <table className={styles.scoreTable}>
+            <caption className="sr-only">{card.team} bowling scorecard</caption>
+            <thead>
+              <tr>
+                <th>BOWLER</th>
+                <th>O</th>
+                <th>M</th>
+                <th>R</th>
+                <th>W</th>
+                <th>ECON</th>
+              </tr>
+            </thead>
+            <tbody>
+              {card.bowling.map((line) => (
+                <tr key={line.name}>
+                  <td>
                     <strong>{line.name}</strong>
-                  )}
-                </td>
-                <td>{line.overs}</td>
-                <td>{line.maidens}</td>
-                <td>{line.runs}</td>
-                <td>
-                  <b>{line.wickets}</b>
-                </td>
-                <td>{economy(line.runs, line.overs)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
+                  </td>
+                  <td>{line.overs}</td>
+                  <td>{line.maidens}</td>
+                  <td>{line.runs}</td>
+                  <td>
+                    <b>{line.wickets}</b>
+                  </td>
+                  <td>{economy(line.runs, line.overs)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </OverviewCard>
 
-      <section className={styles.tight}>
-        <SectionHeading label="PHASES" />
-        {scoreboard.scoreRows.map((row) => (
-          <StatsRow key={row.label} accent={accentVar("cyan")}>
-            <span className={styles.comparisonHead}>
-              <b className="ds-tabular">{row.home}</b>
-              <small>{row.label}</small>
-              <b className="ds-tabular">{row.away}</b>
-            </span>
-          </StatsRow>
-        ))}
-      </section>
+      {scoreboard.scoreRows.length ? (
+        <OverviewCard>
+          <ReportHeading label="PHASES" />
+          <ul className={styles.phases}>
+            {scoreboard.scoreRows.map((row) => (
+              <li key={row.label}>
+                <b className="ds-tabular">{row.home}</b>
+                <small>{row.label}</small>
+                <b className="ds-tabular">{row.away}</b>
+              </li>
+            ))}
+          </ul>
+        </OverviewCard>
+      ) : null}
     </div>
   );
 }
@@ -324,75 +280,44 @@ function Feed({
 }) {
   const [teamId, setTeamId] = useState(match.home.id);
   const allFeed = scoreboard.feed ?? [];
-  const feed = allFeed.some((entry) => entry.teamId)
-    ? allFeed.filter((entry) => entry.teamId === teamId)
-    : allFeed;
+  const byTeam = allFeed.some((entry) => entry.teamId);
+  const feed = byTeam ? allFeed.filter((entry) => entry.teamId === teamId) : allFeed;
+  const team = teamId === match.home.id ? match.home : match.away;
   return (
     <div className={styles.stack}>
-      {allFeed.some((entry) => entry.teamId) ? (
+      {byTeam ? (
         <FilterChips
           options={[match.home.shortName, match.away.shortName]}
-          selected={
-            teamId === match.home.id
-              ? match.home.shortName
-              : match.away.shortName
-          }
+          selected={team.shortName}
           onSelect={(value) =>
-            setTeamId(
-              value === match.home.shortName ? match.home.id : match.away.id,
-            )
+            setTeamId(value === match.home.shortName ? match.home.id : match.away.id)
           }
           label="Batting innings"
+          className={styles.full}
         />
       ) : null}
       {feed.length === 0 ? (
-        <EmptyPanel
-          icon={MicIcon}
-          spark={InsightsIcon}
-          title={`${teamId === match.home.id ? match.home.shortName : match.away.shortName} commentary unavailable`}
-          message="This committed package does not publish a commentary timeline for that innings."
-        />
+        <div className={styles.full}>
+          <EmptyPanel
+            icon={MicIcon}
+            spark={InsightsIcon}
+            title={`${team.shortName} commentary unavailable`}
+            message="This committed package does not publish a commentary timeline for that innings."
+          />
+        </div>
       ) : (
-        <FeedRows feed={feed} />
+        <OverviewCard full>
+          <ReportHeading label="MATCH FEED" />
+          <ol className={styles.feed}>
+            {feed.map((event) => (
+              <li key={`${event.marker}-${event.text}`} data-kind={event.kind}>
+                <b className="ds-tabular">{event.marker}</b>
+                <p>{event.text}</p>
+              </li>
+            ))}
+          </ol>
+        </OverviewCard>
       )}
-    </div>
-  );
-}
-
-function FeedRows({
-  feed,
-}: {
-  feed: NonNullable<MatchDetailScoreboard["feed"]>;
-}) {
-  const accentFor = (kind: string) =>
-    kind === "wicket"
-      ? "var(--ds-color-danger)"
-      : kind === "score"
-        ? accentVar("gold")
-        : accentVar("cyan");
-  return (
-    <div className={styles.tight}>
-      <SectionHeading label="MATCH FEED" />
-      {feed.map((event) => (
-        <StatsRow
-          key={`${event.marker}-${event.text}`}
-          accent={accentFor(event.kind)}
-        >
-          <span className={styles.eventRow}>
-            <b
-              className={styles.feedMarker}
-              style={{ color: accentFor(event.kind) }}
-            >
-              {event.marker}
-            </b>
-            <span className={styles.eventCopy}>
-              <strong style={{ whiteSpace: "normal", fontWeight: 400 }}>
-                {event.text}
-              </strong>
-            </span>
-          </span>
-        </StatsRow>
-      ))}
     </div>
   );
 }
@@ -407,17 +332,15 @@ function CricketRunRateChart({
   const runRate = scoreboard.runRate ?? [];
   // Only the innings there are balls for can be chosen.
   const [innings, setInnings] = useState<1 | 2>(runRate[0]?.innings ?? 1);
-  const current =
-    runRate.find((entry) => entry.innings === innings) ?? runRate[0];
-  const inningsLabel = (number: 1 | 2) =>
-    number === 1 ? "1ST INNINGS" : "2ND INNINGS";
+  const current = runRate.find((entry) => entry.innings === innings) ?? runRate[0];
+  const inningsLabel = (number: 1 | 2) => (number === 1 ? "1ST INNINGS" : "2ND INNINGS");
   const [selected, setSelected] = useState<number | null>(null);
   if (!current) return null;
   const team = current.teamId === match.home.id ? match.home : match.away;
   const hasRequired = current.points.some((point) => point.required != null);
   return (
-    <section className={`${styles.tight} spanFull`}>
-      <SectionHeading label="INNINGS RUN RATE" />
+    <>
+      <ReportHeading label="INNINGS RUN RATE" />
       <FilterChips
         options={runRate.map((entry) => inningsLabel(entry.innings))}
         selected={inningsLabel(current.innings)}
@@ -477,6 +400,6 @@ function CricketRunRateChart({
         axisFormatter={(value) => `${value.toFixed(2)} RR`}
         height={260}
       />
-    </section>
+    </>
   );
 }

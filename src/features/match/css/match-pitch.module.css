@@ -435,3 +435,175 @@ button.benchTile:focus-visible {
     height: auto;
   }
 }
+
+/* ---- In the report --------------------------------------------------------- */
+
+/* The report owns scrolling, so the lineups never nest another scroller. */
+.view {
+  height: auto;
+  min-height: 0;
+}
+.scroll {
+  flex: none;
+  padding-inline: 0;
+  overflow: visible;
+}
+.panel,
+.pitch {
+  border: 1px solid var(--ds-color-border-default);
+  clip-path: none;
+}
+.pitch {
+  --line: color-mix(in srgb, var(--ds-color-border-strong) 60%, transparent);
+}
+.identity {
+  flex-wrap: wrap;
+}
+.identityCopy {
+  flex-basis: 140px;
+}
+.identityCopy small,
+.sheetState,
+.benchTile small {
+  font-size: var(--ds-text-xs);
+  letter-spacing: var(--ds-tracking-label);
+  line-height: 1.5;
+}
+.row {
+  min-width: 0;
+}
+.player {
+  min-width: 0;
+  min-height: 64px;
+  max-width: 80px;
+  flex: 1 1 0;
+  align-content: center;
+}
+/* A complete octagon edge in the team's colour around the number. */
+.playerNumber {
+  position: relative;
+  isolation: isolate;
+  background: var(--team-color);
+  box-shadow: none;
+}
+.playerNumber::before {
+  position: absolute;
+  z-index: -1;
+  inset: 1.5px;
+  content: "";
+  clip-path: var(--ds-clip-octagon);
+  background: var(--ds-color-background-secondary);
+}
+.playerName {
+  width: 100%;
+  font-size: var(--ds-text-xs);
+  line-height: 1.4;
+}
+.benchTile {
+  min-height: 56px;
+  gap: 8px;
+}
+.benchTile strong {
+  font-size: var(--ds-text-compact);
+  white-space: normal;
+}
+
+@container (width < 24rem) {
+  .panel {
+    padding: 10px;
+  }
+  .boardPanel {
+    padding: 6px;
+  }
+  .rows {
+    padding-inline: 4px;
+  }
+  .playerBadge,
+  .playerNumber {
+    width: 32px;
+    height: 32px;
+  }
+  .row {
+    gap: 3px;
+  }
+}
+
+/* Wide enough: the pitch lies sideways, goal to goal, with the bench under it. */
+@container (width >= 40rem) {
+  .scroll {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "identity" "board" "bench";
+    padding-inline: 0;
+  }
+  .scroll > :first-child {
+    grid-area: identity;
+  }
+  .boardPanel {
+    grid-area: board;
+  }
+  .scroll > :last-child {
+    grid-area: bench;
+  }
+  .pitch,
+  .pitchCourt {
+    aspect-ratio: 1.65;
+  }
+  .rows {
+    display: grid;
+    grid-template-columns: repeat(var(--formation-lines), minmax(0, 1fr));
+    gap: 8px;
+    padding: 16px 12px;
+  }
+  .row {
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-around;
+    gap: 8px;
+  }
+  .player {
+    width: 100%;
+    max-width: 92px;
+    flex: none;
+  }
+  .markings {
+    background: linear-gradient(var(--line), var(--line)) 50% 0 / 1.2px 100%
+      no-repeat;
+  }
+  .markings::before,
+  .markings::after {
+    top: 50%;
+    left: auto;
+    width: 15%;
+    height: 54%;
+    transform: translateY(-50%);
+  }
+  .markings::before {
+    left: 0;
+  }
+  .markings::after {
+    right: 0;
+    bottom: auto;
+  }
+  .goalAreas::before,
+  .goalAreas::after {
+    top: 50%;
+    left: auto;
+    width: 5.5%;
+    height: 26%;
+    transform: translateY(-50%);
+  }
+  .goalAreas::before {
+    left: 0;
+  }
+  .goalAreas::after {
+    right: 0;
+    bottom: auto;
+  }
+  .centreCircle {
+    width: auto;
+    height: 30%;
+  }
+  .bench {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

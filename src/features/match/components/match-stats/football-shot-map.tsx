@@ -83,6 +83,21 @@ export function FootballShotMap({
         className={styles.filters}
       />
 
+      <label className={styles.shotSelect}>
+        Choose an attempt
+        <select
+          value={selectedId ?? ""}
+          onChange={(event) => setSelectedId(event.target.value || null)}
+        >
+          <option value="">Select a shot</option>
+          {visible.map((shot, index) => (
+            <option key={shot.id} value={shot.id}>
+              {index + 1}. {shot.player} · {shotLabel(shot.outcome)} · {shot.minute}′
+            </option>
+          ))}
+        </select>
+      </label>
+
       <div
         className={styles.pitch}
         aria-label={`${visible.length} tracked shots on a full pitch`}

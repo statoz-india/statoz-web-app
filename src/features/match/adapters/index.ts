@@ -10,7 +10,10 @@ import { formatStatus } from "@/utils";
 
 import type {
   MatchDetailScoreboard,
+  MatchDetailStat,
+  MatchMomentum,
   MatchShot,
+  MatchStatGroup,
   MatchStatus,
   SportMatch,
   SportTeam,
@@ -373,6 +376,111 @@ function timelineType(kind: string | null, card: string | null) {
   return "yellow" as const;
 }
 
+/** Only these timeline kinds are match events; delays and restarts are not. */
+function isFootballEvent(kind: string | null, marker: boolean | null): boolean {
+  return Boolean(
+    marker ||
+      kind?.includes("goal") ||
+      kind?.includes("scored") ||
+      kind?.includes("card") ||
+      kind === "substitution",
+  );
+}
+
+/** How the report names and groups each football figure, by the API's stat name. */
+const FOOTBALL_STATS: Record<string, { label: string; group: string }> = {
+  possessionPct: { label: "Possession", group: "Possession & passing" },
+  accuratePasses: { label: "Accurate passes", group: "Possession & passing" },
+  totalShots: { label: "Total shots", group: "Shots" },
+  shotsOnTarget: { label: "Shots on target", group: "Shots" },
+  wonCorners: { label: "Corners", group: "Set pieces & discipline" },
+  foulsCommitted: { label: "Fouls", group: "Set pieces & discipline" },
+  yellowCards: { label: "Yellow cards", group: "Set pieces & discipline" },
+};
+const OTHER_STATS = "Other stats";
+
+/** "ON GOAL" reads as "On goal". */
+const sentenceCase = (text: string) =>
+  text.charAt(0).toUpperCase() + text.slice(1).toLowerCase();
+
+/** The figures in the order the API sends them, and the same figures grouped. */
+function footballStats(summary: FootballSummary): {
+  stats: MatchDetailStat[];
+  statGroups: MatchStatGroup[];
+} {
+  const groups = new Map<string, MatchDetailStat[]>(
+    [...new Set(Object.values(FOOTBALL_STATS).map((stat) => stat.group))]
+      .concat(OTHER_STATS)
+      .map((title) => [title, []]),
+  );
+  const stats = present(summary.topStats)
+    .filter((stat) => stat.available && stat.home && stat.away)
+    .map((stat) => {
+      const known = FOOTBALL_STATS[stat.name ?? ""];
+      const row = {
+        label: known?.label ?? sentenceCase(stat.label ?? stat.name ?? ""),
+        home: stat.home?.display ?? "—",
+        away: stat.away?.display ?? "—",
+        homeValue: stat.home?.share ?? 0,
+        awayValue: stat.away?.share ?? 0,
+      };
+      groups.get(known?.group ?? OTHER_STATS)?.push(row);
+      return row;
+    });
+  const statGroups = [...groups]
+    .filter(([, rows]) => rows.length)
+    .map(([title, rows]) => ({ title, stats: rows }));
+  return { stats, statGroups };
+}
+
+/** "Emirates Stadium, London"; the city is left off when the ground already names it. */
+function venueLine(venue?: string | null, city?: string | null): string {
+  if (!venue) return city ?? "";
+  return city && !venue.includes(city) ? `${venue}, ${city}` : venue;
+}
+
+/** "45'+3'" is the 48th minute. */
+function minuteNumber(minute: string | null | undefined): number {
+  const [base, extra] = (minute ?? "").split("+").map((part) => parseInt(part, 10));
+  return (Number.isFinite(base) ? base : 0) + (Number.isFinite(extra) ? extra : 0);
+}
+
+/** Each minute's pressure, with the goals and red cards over the minute they came in. */
+function footballMomentum(summary: FootballSummary): MatchMomentum | undefined {
+  const series = present(summary.momentum?.series);
+  if (!series.length) return undefined;
+  const last = series.length - 1;
+  const clamp = (index: number) => Math.min(last, Math.max(0, index));
+  // Without a half-time minute the second half starts after the 45th.
+  const halftime = summary.momentum?.halftimeMinute;
+  const halfMinute = typeof halftime === "number" ? halftime : 45;
+  const halfIndex = series.findIndex((entry) => (entry.minute ?? 0) > halfMinute);
+
+  const goals = present(summary.momentum?.goals).map((goal) => ({
+    index: clamp(goal.axis ?? goal.minute ?? 0),
+    side: side(goal.side) ?? ("home" as const),
+    kind: "goal" as const,
+    minute: goal.clock ?? `${goal.minute ?? 0}'`,
+    label: `Goal · ${goal.player ?? goal.team ?? ""}`.trim(),
+  }));
+  const reds = present(summary.timeline)
+    .filter((entry) => entry.kind === "red-card" || entry.card === "red")
+    .map((entry) => ({
+      index: clamp(minuteNumber(entry.minute)),
+      side: side(entry.side) ?? ("home" as const),
+      kind: "red" as const,
+      minute: entry.minute ?? "",
+      label: `Red card · ${entry.player ?? entry.team ?? ""}`.trim(),
+    }));
+
+  return {
+    values: series.map((entry) => Math.max(-100, Math.min(100, entry.value ?? 0))),
+    labels: series.map((entry) => `${entry.minute ?? 0}'`),
+    halfIndex: halfIndex < 0 ? series.length : halfIndex,
+    events: [...goals, ...reds],
+  };
+}
+
 /** A name the API sends either as text or inside an object. */
 function nameOf(value: unknown): string | undefined {
   if (typeof value === "string" && value.trim()) return value.trim();
@@ -440,28 +548,23 @@ function toFootballScoreboard(summary: FootballSummary): MatchDetailScoreboard {
     };
   });
 
-  const series = present(summary.momentum?.series);
-  const goals = present(summary.momentum?.goals);
-
   return {
     intel: {
       competition: details?.league ?? "",
       season: details?.season ?? "",
-      venue: details?.location?.venue ?? "",
-      attendance: details?.attendance ? String(details.attendance) : undefined,
+      venue: venueLine(details?.location?.venue, details?.location?.city),
+      attendance: details?.attendance
+        ? details.attendance.toLocaleString("en-IN")
+        : undefined,
       facts: [],
     },
-    stats: present(summary.topStats)
-      .filter((stat) => stat.available && stat.home && stat.away)
-      .map((stat) => ({
-        label: (stat.label ?? stat.name ?? "").toUpperCase(),
-        home: stat.home?.display ?? "—",
-        away: stat.away?.display ?? "—",
-        homeValue: stat.home?.share ?? 0,
-        awayValue: stat.away?.share ?? 0,
-      })),
+    ...footballStats(summary),
     timeline: present(summary.timeline)
-      .filter((entry) => entry.kind !== "start-2nd-half")
+      .filter(
+        (entry) =>
+          entry.kind !== "start-2nd-half" &&
+          isFootballEvent(entry.kind, entry.marker),
+      )
       .map((entry) => {
         const playerOut = nameOf(entry.playerOut);
         const assist = nameOf(entry.assist);
@@ -495,21 +598,7 @@ function toFootballScoreboard(summary: FootballSummary): MatchDetailScoreboard {
         ? present(entry.players)
         : undefined,
     })),
-    trace: series.length
-      ? {
-          title: "TERRITORIAL PRESSURE",
-          unit: "PRESSURE",
-          ticks: series.map((entry) => `${entry.minute ?? 0}'`),
-          home: series.map((entry) => entry.home ?? 0),
-          away: series.map((entry) => entry.away ?? 0),
-          markers: goals.map((goal, index) => ({
-            index: Math.min(series.length - 1, Math.max(0, goal.axis ?? 0)),
-            label: `${goal.player ?? "Goal"} ${goal.clock ?? ""}`.trim(),
-            side: side(goal.side) ?? "home",
-            decisive: index === goals.length - 1,
-          })),
-        }
-      : undefined,
+    momentum: footballMomentum(summary),
     shots,
     scoreRows: [],
     homeLineup: lineups[0],

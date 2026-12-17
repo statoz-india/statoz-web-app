@@ -187,7 +187,10 @@ function Board({
         <span aria-hidden className={styles.goalAreas} />
         <span aria-hidden className={styles.centreCircle} />
         <span aria-hidden className={styles.centreSpot} />
-        <div className={styles.rows}>
+        <div
+          className={styles.rows}
+          style={{ "--formation-lines": rows.length } as CSSProperties}
+        >
           {rows.map((row, index) => (
             <div key={index} className={styles.row}>
               {row.map((player) => (

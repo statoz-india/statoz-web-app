@@ -25,6 +25,23 @@ export type MatchPulse = {
   metrics: Array<{ label: string; value: string; gold?: boolean }>;
 };
 
+/** Football pressure, one value per minute played. */
+export type MatchMomentum = {
+  /** -100 to 100: above zero the home side is on top. */
+  values: number[];
+  /** The minute each value belongs to, such as "46'". */
+  labels: string[];
+  /** Where the second half starts in `values`. */
+  halfIndex: number;
+  events: Array<{
+    index: number;
+    side: "home" | "away";
+    kind: "goal" | "red";
+    minute: string;
+    label: string;
+  }>;
+};
+
 /** The competition, the ground, and the handful of facts around them. */
 export type MatchIntel = {
   competition: string;
@@ -106,6 +123,7 @@ export type InningsLine = {
   /** The card behind the summary: who batted, and who bowled at them. */
   batting: BattingLine[];
   bowling: BowlingLine[];
+  fallOfWickets?: Array<{ score: string; over: string; player: string }>;
   /** Named when this innings is a chase. */
   target?: number;
 };

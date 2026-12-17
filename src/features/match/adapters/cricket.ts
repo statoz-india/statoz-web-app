@@ -3,6 +3,8 @@ import type { CricketSummary } from "@/core";
 import type {
   FeedEvent,
   MatchDetailScoreboard,
+  MatchDetailStat,
+  MatchStatGroup,
   MatchTrace,
   RunRatePoint,
 } from "../types";
@@ -80,7 +82,9 @@ export function toCricketScoreboard(
         ? [
             {
               label: "TOSS",
-              value: `${toss.team} // ${(toss.decision ?? "").toUpperCase()}`,
+              value: toss.decision
+                ? `${toss.team}, elected to ${toss.decision} first`
+                : toss.team,
             },
           ]
         : []),
@@ -88,22 +92,34 @@ export function toCricketScoreboard(
     resultNote: details?.result ?? undefined,
   };
 
-  board.stats = present(summary.teamStats)
-    .filter((stat) => stat.available && stat.home != null && stat.away != null)
-    .map((stat) => ({
-      label: (stat.label ?? stat.name ?? "").toUpperCase(),
-      home: String(stat.home ?? 0),
-      away: String(stat.away ?? 0),
-      homeValue: stat.home ?? 0,
-      awayValue: stat.away ?? 0,
-    }));
+  const teamStats = present(summary.teamStats).filter(
+    (stat) => stat.available && stat.home != null && stat.away != null,
+  );
+  board.stats = teamStats.map((stat) => ({
+    label: (stat.label ?? stat.name ?? "").toUpperCase(),
+    home: String(stat.home ?? 0),
+    away: String(stat.away ?? 0),
+    homeValue: stat.home ?? 0,
+    awayValue: stat.away ?? 0,
+  }));
+  board.statGroups = cricketStatGroups(teamStats, (bowling) =>
+    cards
+      .filter((card) => sideOf(card.battingTeamId, card.battingTeam) !== bowling)
+      .flatMap((card) => present(card.bowling))
+      .reduce((sum, bowler) => sum + (bowler.maidens ?? 0), 0),
+  );
 
   board.scoreRows = innings.map((entry) => {
     const batting = sideOf(entry.teamId, entry.team);
+    // "214/3 (19.3)": a chase's score string also carries its target.
+    const score =
+      entry.runs != null && entry.wickets != null
+        ? `${entry.runs}/${entry.wickets}${entry.overs == null ? "" : ` (${entry.overs})`}`
+        : (entry.score ?? "—");
     return {
       label: `${entry.innings === 1 ? "1ST" : "2ND"} INNINGS`,
-      home: batting === "home" ? (entry.score ?? "—") : "—",
-      away: batting === "away" ? (entry.score ?? "—") : "—",
+      home: batting === "home" ? score : "—",
+      away: batting === "away" ? score : "—",
     };
   });
 
@@ -113,7 +129,8 @@ export function toCricketScoreboard(
     return {
       team: card.battingTeam ?? "",
       side: sideOf(card.battingTeamId, card.battingTeam),
-      score: card.score ?? "—",
+      // A chase's score carries its overs and target, which have their own lines.
+      score: card.score?.match(/^\d+(\/\d+)?/)?.[0] ?? card.score ?? "—",
       overs: `${card.overs ?? 0} ov`,
       runRate: String(card.runRate ?? "—"),
       topBat:
@@ -137,6 +154,7 @@ export function toCricketScoreboard(
         runs: player.runs ?? 0,
         wickets: player.wickets ?? 0,
       })),
+      fallOfWickets: present(card.fallOfWickets).flatMap(fallOfWicket),
       ...(card.target == null ? {} : { target: card.target }),
     };
   });
@@ -189,13 +207,106 @@ export function toCricketScoreboard(
     const batting = battingSide(ball.innings);
     return {
       marker: ball.over ?? "",
-      text: [ball.shortText, ball.text].filter(Boolean).join(" // "),
+      // The provider marks up some lines; only the words are wanted.
+      text: [ball.shortText, ball.text]
+        .filter(Boolean)
+        .join(" // ")
+        .replace(/<[^>]*>/g, ""),
       kind: ball.wicket ? "wicket" : ball.boundary ? "score" : "note",
       ...(batting ? { teamId: idOf(batting) } : {}),
     };
   });
 
   return board;
+}
+
+type TeamStat = NonNullable<CricketSummary["teamStats"]>[number];
+
+/**
+ * The figures in three groups. Bowling is read off the other side's batting:
+ * the wickets a side took are the ones its opponent lost.
+ */
+function cricketStatGroups(
+  teamStats: TeamStat[],
+  maidensBowledBy: (side: Side) => number,
+): MatchStatGroup[] {
+  const value = (name: string, which: Side) => {
+    const stat = teamStats.find((entry) => entry.name === name);
+    return stat ? (stat[which] ?? 0) : undefined;
+  };
+  const row = (
+    label: string,
+    read: (which: Side) => number | undefined,
+    suffix = "",
+  ): MatchDetailStat[] => {
+    const home = read("home");
+    const away = read("away");
+    return home == null || away == null
+      ? []
+      : [
+          {
+            label,
+            home: `${home}${suffix}`,
+            away: `${away}${suffix}`,
+            homeValue: home,
+            awayValue: away,
+          },
+        ];
+  };
+  const other = (which: Side): Side => (which === "home" ? "away" : "home");
+  const boundaryShare = (which: Side) => {
+    const runs = value("runs", which);
+    const fours = value("fours", which);
+    const sixes = value("sixes", which);
+    if (!runs || fours == null || sixes == null) return undefined;
+    return Math.round(((fours * 4 + sixes * 6) / runs) * 100);
+  };
+
+  return [
+    {
+      title: "Top stats",
+      stats: [
+        ...row("Run rate", (which) => value("runRate", which)),
+        ...row("Fours", (which) => value("fours", which)),
+        ...row("Sixes", (which) => value("sixes", which)),
+        ...row("Runs in boundaries", boundaryShare, "%"),
+      ],
+    },
+    {
+      title: "Batting",
+      stats: [
+        ...row("Runs", (which) => value("runs", which)),
+        ...row("Wickets lost", (which) => value("wickets", which)),
+        ...row("Overs", (which) => value("overs", which)),
+        ...row("Extras received", (which) => value("extras", which)),
+      ],
+    },
+    {
+      title: "Bowling",
+      stats: [
+        ...row("Wickets taken", (which) => value("wickets", other(which))),
+        ...row("Economy rate", (which) => value("runRate", other(which))),
+        ...row("Maidens", maidensBowledBy),
+        ...row("Extras conceded", (which) => value("extras", other(which))),
+      ],
+    },
+  ].filter((group) => group.stats.length > 0);
+}
+
+/** One fall of wicket, if the entry carries a score and the batter out. */
+function fallOfWicket(
+  entry: unknown,
+): Array<{ score: string; over: string; player: string }> {
+  if (typeof entry !== "object" || entry === null) return [];
+  const { score, overs, batter } = entry as Record<string, unknown>;
+  if (typeof score !== "string" || typeof batter !== "string") return [];
+  return [
+    {
+      score,
+      over: typeof overs === "number" ? String(overs) : "",
+      player: batter,
+    },
+  ];
 }
 
 type Progress = {
